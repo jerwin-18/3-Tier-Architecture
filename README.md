@@ -1,125 +1,178 @@
-🌐 Secure 3-Tier WordPress Application on AWS
+🌐 AWS 3-Tier Web Application Architecture (Highly Available & Scalable)
 
-📌 Project Overview  
-This project demonstrates how to deploy a **secure, highly available WordPress application** on AWS using a 3-tier architecture. The setup includes separation of public, application, and database layers, along with load balancing, auto-scaling, and secure database access.  
+📌 Project Overview
+This project demonstrates how to design and deploy a **3-tier architecture** on AWS for a dynamic WordPress application. The setup separates infrastructure into **presentation, application, and database layers**, ensuring scalability, security, and high availability.
 
-🧱 Architecture  
-User → ALB (Public Layer) → Application Servers (Private Layer) → RDS (Database Layer)  
-- **ALB** handles public HTTP/HTTPS traffic  
-- **Application Servers** run WordPress in private subnets  
-- **RDS** stores the WordPress database securely in private subnets  
-- Security groups restrict access between layers  
+The architecture uses services like **Application Load Balancer, EC2, RDS, Auto Scaling, and Route 53** to create a production-ready environment.
 
-🚀 Technologies Used  
-- AWS VPC, Subnets, NAT Gateway, Internet Gateway  
-- Amazon EC2 (Application Servers)  
-- Amazon RDS (MySQL)  
-- Application Load Balancer (ALB)  
-- Auto Scaling Groups  
-- AWS IAM  
-- Route 53 & ACM (HTTPS)  
+---
 
-🔐 Key Features  
-✅ Private application and database layers for security  
-✅ ALB for high availability and load balancing  
-✅ Auto-scaling for application servers  
-✅ Secure database connectivity with RDS  
-✅ HTTPS support via ACM  
-✅ Monitoring via CloudWatch and notifications via SNS  
+🧱 Architecture
+User → Application Load Balancer → EC2 (App Layer) → RDS (Database Layer)
 
-📂 Project Structure  
-```text
-/var/www/html
+* Public Subnets → Load Balancer + NAT Gateway
+* Private Subnets → Application Servers (WordPress on Apache)
+* DB Subnets → Amazon RDS (MySQL)
+
+---
+
+🚀 Technologies Used
+
+* AWS VPC
+* Amazon EC2
+* Application Load Balancer (ALB)
+* Amazon RDS (MySQL)
+* Auto Scaling Group
+* IAM (SSM Role)
+* Route 53
+* AWS Certificate Manager (ACM)
+* CloudWatch & SNS
+
+---
+
+🔐 Key Features
+✅ Highly available architecture across multiple AZs
+✅ Secure VPC with public and private subnets
+✅ No direct access to application servers (private only)
+✅ NAT Gateway for outbound internet access
+✅ Load balancing using ALB
+✅ Auto Scaling for dynamic traffic handling
+✅ Secure database layer (RDS in private subnet)
+✅ HTTPS enabled using SSL certificates
+✅ Monitoring and alerts with CloudWatch & SNS
+
+---
+
+📂 Project Structure (Application Layer)
+/var/www/html/
 │── index.php
+│── wp-config.php
 │── wp-admin/
 │── wp-content/
 │── wp-includes/
-│── wp-config.php
+
+---
 
 ⚙️ Setup Steps
 
-Create VPC and Subnets
+1. Create VPC
 
-Public subnets for ALB
+* Define CIDR block
+* Create public, private, and DB subnets across multiple AZs
 
-Private subnets for app servers
+2. Configure Networking
 
-DB subnets for RDS
+* Attach Internet Gateway to VPC
+* Create NAT Gateway in public subnet
+* Configure route tables for public and private access
 
-Configure Routing and Gateways
+3. Security Groups
 
-Internet Gateway for public subnets
+* Load Balancer → Allow HTTP/HTTPS from internet
+* App Servers → Allow traffic only from Load Balancer
+* Database → Allow MySQL only from App Servers
+* Bastion (optional) → SSH access
 
-NAT Gateway for private subnets
+4. Launch Application Server
 
-Launch Application Servers
+* Deploy EC2 instance in private subnet
+* Attach IAM role (SSM access)
+* Install Apache, PHP, and MariaDB client
+* Deploy WordPress
 
-Install HTTPD, PHP, MySQL client
+5. Configure Database
 
-Attach IAM role for SSM access
+* Create RDS instance
+* Use DB subnet group (multi-AZ)
+* Connect WordPress to RDS
 
-Deploy RDS Database
+6. Create AMI
 
-Create DB subnet group
+* Create image of configured EC2 instance
 
-Launch MySQL RDS in private subnets
+7. Load Balancer Setup
 
-Create WordPress database
+* Create Target Group
+* Register EC2 instances
+* Create Application Load Balancer in public subnets
 
-Install WordPress
+8. Auto Scaling
 
-Download WordPress to /var/www/html
+* Create Launch Template
+* Configure Auto Scaling Group with ALB
 
-Configure wp-config.php with DB credentials
+9. Monitoring
 
-Create Load Balancer & Target Group
+* Configure CloudWatch alarms
+* Set up SNS notifications
 
-Add application servers to target group
+10. Domain & HTTPS
 
-Configure ALB listeners for HTTP/HTTPS
+* Register domain in Route 53
+* Request SSL certificate via ACM
+* Attach HTTPS listener to ALB
 
-Set Up Auto Scaling
-
-Create Auto Scaling Group using server AMI
-
-Configure Domain & SSL
-
-Route 53 for DNS
-
-ACM certificate for HTTPS
+---
 
 🔍 Testing
 
-Test Case	Expected Result
-ALB DNS URL	✅ WordPress site loads
-Direct EC2 URL	❌ Blocked if security groups restrict access
-Database connectivity	✅ WordPress connects to RDS successfully
+| Test Case          | Expected Result                      |
+| ------------------ | ------------------------------------ |
+| ALB DNS URL        | ✅ WordPress loads                    |
+| Direct EC2 access  | ❌ Not accessible                     |
+| DB access from EC2 | ✅ Works                              |
+| Scaling event      | ✅ New instances launch automatically |
 
-⚠️ Common Issues & How I Solved Them
-❌ ALB health check failing (HTTP 500)
+---
 
-Cause: Incorrect database configuration in wp-config.php
+⚠️ Common Issues & Fixes
 
-Fix: Updated DB_NAME, DB_USER, DB_PASSWORD, and DB_HOST to match RDS database
+❌ WordPress not loading via Load Balancer
+Cause: Incorrect target group or health check path
+Fix: Configure proper health check (e.g., /index.php or custom endpoint thats created vi healthcheck.php   ---->  
 
-❌ WordPress site not connecting to database
+ <?php
 
-Cause: RDS security group blocked EC2 access
+http_response_code(200);
 
-Fix: Allowed MySQL access from App Server security group only
+echo "OK";
+
+?> 
+
+❌ Database connection error
+Cause: Wrong DB endpoint or security group rules
+Fix: Verify RDS endpoint and allow access from app SG
+
+❌ EC2 not reachable
+Cause: Instance in private subnet
+Fix: Use SSM Session Manager or Bastion host
+
+❌ HTTP works but HTTPS fails
+Cause: SSL not attached to ALB
+Fix: Add HTTPS listener and attach ACM certificate
+
+❌ 504 Gateway Timeout (CloudFront)
+Cause: Protocol mismatch (CloudFront using HTTPS while backend uses HTTP)
+Fix: Set Viewer Protocol Policy = HTTP Only and Origin Protocol Policy = HTTP Only
+
+❌ Target group unhealthy
+Cause: Incorrect health check path or application not responding
+Fix: Configure valid health check path (e.g., /index.php or /healthcheck.php) and ensure httpd is running
+
+---
 
 🎯 Learning Outcomes
 
-Designing secure 3-tier architecture on AWS
+* Designing secure and scalable AWS architectures
+* Understanding VPC networking and subnet isolation
+* Implementing 3-tier architecture (web, app, database)
+* Configuring Load Balancer and Auto Scaling
+* Deploying WordPress in a production-like setup
+* Troubleshooting real-world cloud issues
 
-Deploying WordPress on private application servers
-
-Configuring RDS and ensuring secure connectivity
-
-Using ALB, Auto Scaling, Route 53, and ACM for high availability and HTTPS
-
-Debugging ALB health check and DB connectivity issues
+---
 
 👨‍💻 Author
- 
 Jerwin Andro S
+
+GitHub: https://github.com/jerwin-18/3-Tier-Architecture.git
